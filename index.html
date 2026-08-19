@@ -1,0 +1,1474 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Control de Horometros</title>
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@tabler/icons-webfont@2.47.0/tabler-icons.min.css">
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.js"></script>
+  <style>
+    :root{
+      --navy:#0A2540;--ink:#0A2540;--muted:#5A7A9F;--line:#C2D8F0;--soft:#F0F6FF;--panel:#fff;
+      --blue:#185FA5;--blue-mid:#2176C7;--cyan:#00B4D8;--green:#1A8A4A;--amber:#C47A00;--red:#C0392B;
+      --amber-bg:#FEF3E2;--red-bg:#FDECEA;--green-bg:#E6F7ED;--blue-bg:#E8F1FB;
+      --side:216px;--top:60px
+    }
+    *{box-sizing:border-box}
+    body{margin:0;font-family:Segoe UI,Roboto,Arial,sans-serif;background:var(--soft);color:var(--ink);font-size:14px}
+    button,input,select,textarea{font:inherit}
+    button{cursor:pointer}
+    .login{min-height:100vh;min-height:100svh;display:grid;place-items:center;background:var(--navy);padding:20px}
+    .login-card{width:min(390px,100%);background:#fff;border-radius:16px;padding:30px 28px;border:1px solid rgba(255,255,255,.08);box-shadow:0 4px 32px rgba(0,0,0,.18)}
+    .brand{display:flex;flex-direction:column;gap:10px;align-items:center;text-align:center;margin-bottom:24px}
+    .brand-icon{width:56px;height:56px;border-radius:14px;background:var(--cyan);display:grid;place-items:center;color:var(--navy);font-size:29px}
+    h1,h2,h3,p{margin:0}
+    .brand h1{font-size:22px;font-weight:600}
+    .brand p,.hint{color:var(--muted);font-size:13px;margin-top:3px}
+    .login-loading{height:3px;background:#e5eef8;border-radius:999px;overflow:hidden;margin-top:12px;opacity:0;transition:opacity .12s}
+    .login-loading.active{opacity:1}
+    .login-loading span{display:block;width:38%;height:100%;border-radius:999px;background:linear-gradient(90deg,var(--blue),var(--cyan));animation:loginLoad 1s ease-in-out infinite}
+    @keyframes loginLoad{0%{transform:translateX(-110%)}100%{transform:translateX(270%)}}
+    label{display:block;color:var(--muted);font-weight:600;font-size:12px;margin:0 0 5px}
+    input,select,textarea{width:100%;border:1.5px solid var(--line);border-radius:9px;background:#fff;color:var(--ink);padding:8px 10px;outline:none}
+    textarea{min-height:34px;resize:vertical}
+    input:focus,select:focus,textarea:focus{border-color:var(--blue);box-shadow:0 0 0 3px rgba(23,105,170,.12)}
+    .field{margin-bottom:12px}
+    .btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;border:1.5px solid var(--line);background:#fff;color:var(--ink);border-radius:9px;padding:8px 12px;min-height:36px}
+    .btn:hover{background:#f8fbff}
+    .btn.primary{background:var(--blue);border-color:var(--blue);color:#fff}
+    .btn.primary:hover{background:var(--blue-mid)}
+    .btn.danger{color:var(--red);border-color:#f1c8c8}
+    .btn.icon{width:38px;padding:0}
+    .row{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+    .app{display:none;min-height:100vh}
+    .side{position:fixed;inset:0 auto 0 0;width:var(--side);background:var(--navy);color:#dbe7f5;display:flex;flex-direction:column;z-index:40}
+    .side-head{height:var(--top);display:flex;align-items:center;gap:10px;padding:0 18px;border-bottom:1px solid rgba(255,255,255,.1);transition:background .18s,color .18s}
+    .side.alerta .side-head{background:#c47a0047;color:#fff7e8}
+    .side.peligro .side-head{background:#c0392e47;color:#fff0f0}
+    .side-head i{font-size:24px;color:var(--cyan)}
+    .side.alerta .side-head i,.side.peligro .side-head i{color:#fff}
+    .side-head strong{font-size:15px}
+    .nav{padding:16px 8px 10px;display:grid;align-content:start;gap:3px;flex:1}
+    .nav button{border:0;background:transparent;color:#b7c5d7;text-align:left;border-radius:7px;padding:9px 12px;display:flex;gap:9px;align-items:center}
+    .nav button i{font-size:19px}
+    .nav button.active,.nav button:hover{background:rgba(0,180,216,.18);color:#fff}
+    .nav button.active{color:var(--cyan)}
+    .side.alerta .nav button[data-page="alertas"]{background:#c47a0047;color:#fff7e8}
+    .side.peligro .nav button[data-page="alertas"]{background:#c0392e47;color:#fff0f0}
+    .side.alerta .nav button[data-page="alertas"] i,.side.peligro .nav button[data-page="alertas"] i{color:#fff}
+    .side-foot{padding:12px;border-top:1px solid rgba(255,255,255,.1);font-size:13px}
+    .main{margin-left:var(--side);min-height:100vh}
+    .top{height:var(--top);background:#fff;border-bottom:1px solid var(--line);display:flex;align-items:center;gap:10px;padding:0 24px;position:sticky;top:0;z-index:20}
+    .top-title{font-size:17px;font-weight:700;flex:1}
+    .topbar-badge{display:inline-flex;align-items:center;gap:6px;border:1px solid var(--line);border-radius:999px;background:var(--blue-bg);color:var(--blue);font-size:12px;font-weight:700;padding:5px 10px;white-space:nowrap}
+    .topbar-badge.ok{background:var(--green-bg);border-color:#b9e6ca;color:var(--green)}
+    .topbar-badge.warn{background:var(--amber-bg);border-color:#f4d19a;color:var(--amber)}
+    .topbar-badge.error{background:var(--red-bg);border-color:#f2bdb8;color:var(--red)}
+    .page{display:none;padding:18px 20px}
+    .page.active{display:block}
+    .section-title{margin-bottom:12px}
+    .section-title h2{font-size:20px}
+    .section-title p{color:var(--muted);margin-top:4px}
+    .card{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:14px;margin-bottom:12px}
+    .card h3{font-size:14px;margin-bottom:10px}
+    .grid{display:grid;grid-template-columns:repeat(12,1fr);gap:12px}
+    .col-2{grid-column:span 2}.col-3{grid-column:span 3}.col-4{grid-column:span 4}.col-5{grid-column:span 5}.col-6{grid-column:span 6}.col-8{grid-column:span 8}.col-12{grid-column:span 12}
+    .metrics{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin-bottom:12px}
+    .metric{background:var(--blue-bg);border:0;border-radius:10px;padding:10px 12px;min-height:76px}
+    .metric .v{font-size:21px;font-weight:600;color:var(--navy);line-height:1.15}
+    .metric .k{color:var(--muted);font-size:12px;margin-top:3px}
+    .table-wrap{overflow:auto;border:1px solid var(--line);border-radius:10px;background:#fff}
+    table{border-collapse:collapse;width:100%;min-width:820px}
+    th,td{padding:7px 8px;border-bottom:1px solid #edf1f6;text-align:left;vertical-align:top}
+    th{background:#eef5fd;color:#24547d;font-size:12px;text-transform:uppercase}
+    tr:last-child td{border-bottom:0}
+    td input,td select,td textarea{min-width:130px}
+    td textarea{height:37px;min-height:37px;resize:none;overflow:auto}
+    .reg-table{table-layout:fixed;min-width:620px}
+    .reg-table th:nth-child(1),.reg-table td:nth-child(1){width:76px}
+    .reg-table th:nth-child(2),.reg-table td:nth-child(2){width:158px}
+    .reg-table th:nth-child(3),.reg-table td:nth-child(3){width:142px}
+    .reg-table th:nth-child(5),.reg-table td:nth-child(5){width:48px}
+    .reg-table td input,.reg-table td select,.reg-table td textarea{min-width:0}
+    .reg-table td:nth-child(1) select{width:60px;padding-left:6px;padding-right:6px}
+    .reg-table td:nth-child(2) input{width:142px}
+    .reg-table td:nth-child(3) input{width:124px}
+    .small{font-size:12px;color:var(--muted)}
+    .badge{display:inline-flex;align-items:center;gap:5px;border-radius:999px;padding:3px 9px;font-size:12px;font-weight:700}
+    .ok{background:var(--green-bg);color:var(--green)}.warn{background:var(--amber-bg);color:var(--amber)}.danger-b{background:var(--red-bg);color:var(--red)}.info{background:var(--blue-bg);color:var(--blue)}
+    .timeline{padding:22px 8px 18px}
+    .bar{height:10px;background:#dfe8f2;border-radius:999px;position:relative}
+    .bar-fill{height:100%;background:linear-gradient(90deg,var(--blue),var(--cyan));border-radius:999px;width:0}
+    .mark{position:absolute;top:-12px;transform:translateX(-50%);text-align:center;min-width:60px}
+    .mark-dot{width:9px;height:9px;border-radius:50%;background:#00B4D8;border:2px solid #fff;box-shadow:0 0 0 1px rgba(10,37,64,.18);margin:0 auto}
+    .mark.hito-4000 .mark-dot{width:11px;height:11px}
+    .mark.hito-8000 .mark-dot{width:13px;height:13px}
+    .mark.hito-16000 .mark-dot{width:15px;height:15px}
+    .mark.hito-32000 .mark-dot{width:17px;height:17px}
+    .mark.hito-4000 .mark-dot{background:#9BE15D}
+    .mark.hito-8000 .mark-dot{background:#185FA5}
+    .mark.hito-16000 .mark-dot{background:#1A8A4A}
+    .mark.hito-32000 .mark-dot{background:#F2B632}
+    .mark small{display:none}
+    .current-mark{position:absolute;top:-18px;transform:translateX(-50%);z-index:2}
+    .current-dot{width:22px;height:22px;border-radius:50%;background:#0A2540;border:3px solid #fff;box-shadow:0 0 0 2px rgba(10,37,64,.18)}
+    .timeline-legend{display:flex;gap:10px;flex-wrap:wrap;margin-top:16px;color:var(--muted);font-size:12px}
+    .legend-item{display:inline-flex;align-items:center;gap:6px;white-space:nowrap}
+    .legend-dot{width:10px;height:10px;border-radius:50%;background:#00B4D8;box-shadow:0 0 0 1px rgba(10,37,64,.16)}
+    .legend-dot.h4000{background:#9BE15D}.legend-dot.h8000{background:#185FA5}.legend-dot.h16000{background:#1A8A4A}.legend-dot.h32000{background:#F2B632}
+    .compare{display:grid;grid-template-columns:repeat(3,1fr);gap:12px}
+    .machine-card{border-left:4px solid var(--blue)}
+    .machine-card:nth-child(2){border-left-color:var(--cyan)}.machine-card:nth-child(3){border-left-color:var(--amber)}
+    .chart-frame{display:flex;align-items:stretch;width:100%;gap:6px}
+    .monthly-y-axis{flex:0 0 58px;height:320px;display:grid;grid-template-columns:16px 1fr;align-items:stretch;color:var(--muted);font-size:11px}
+    .monthly-y-title{writing-mode:vertical-rl;transform:rotate(180deg);display:flex;align-items:center;justify-content:center;font-weight:600;color:var(--muted)}
+    .monthly-y-ticks{position:relative;margin-top:48px;margin-bottom:74px;border-right:1px solid var(--line)}
+    .monthly-y-tick{position:absolute;right:7px;transform:translateY(50%);white-space:nowrap}
+    .chart-scroll{width:100%;overflow-x:auto;overflow-y:hidden;padding-bottom:4px}
+    .chart-inner{position:relative;width:100%;min-width:680px;height:320px}
+    .alert-list{display:grid;grid-template-columns:repeat(2,1fr);gap:12px}
+    .alert-card{border-left:5px solid var(--amber)}
+    .alert-card.danger{border-left-color:var(--red)}
+    .locked{opacity:.72;background:#f8f9fb}
+    .mobile-menu{display:none}
+    @media(max-width:950px){
+      .login{align-items:center;padding:12px;min-height:100dvh}
+      .login-card{padding:24px 22px;margin:auto}
+      .side{transform:translateX(-100%);transition:.18s;z-index:60}.side.open{transform:translateX(0)}
+      .main{margin-left:0;padding-top:var(--top)}.mobile-menu{display:inline-flex}.grid,.metrics,.compare,.alert-list{grid-template-columns:1fr}.col-2,.col-3,.col-4,.col-5,.col-6,.col-8,.col-12{grid-column:span 1}
+      .top{position:fixed;left:0;right:0;top:0;padding:0 12px}.page{padding:12px}.card{padding:12px}.metrics{gap:8px}.metric{min-height:auto}.chart-inner{min-width:960px;height:340px}.monthly-y-axis{height:340px;flex-basis:52px}.monthly-y-title{font-size:10px}
+      .topbar-badge{font-size:11px;padding:4px 8px}
+      .timeline{padding-bottom:18px;overflow-x:auto}
+      .timeline-legend{gap:8px}
+    }
+  </style>
+</head>
+<body>
+  <div class="login" id="login">
+    <div class="login-card">
+      <div class="brand">
+        <div class="brand-icon"><i class="ti ti-gauge"></i></div>
+        <div>
+          <h1>Control de Horometros</h1>
+          <p>Registro, alertas y mantenimiento por horas</p>
+        </div>
+      </div>
+      <div class="field"><label>Usuario (codigo de 8 digitos)</label><input id="login-user" inputmode="numeric" maxlength="8" placeholder="Ingresa tu codigo" autocomplete="username"></div>
+      <div class="field"><label>Contrasena</label><input id="login-pass" type="password" placeholder="Ingresa tu contrasena" autocomplete="current-password"></div>
+      <button class="btn primary" style="width:100%" onclick="login()"><i class="ti ti-login"></i> Ingresar</button>
+      <div class="login-loading" id="login-loading"><span></span></div>
+      <p class="hint" id="login-error" style="color:var(--red)"></p>
+    </div>
+  </div>
+
+  <div class="app" id="app">
+    <aside class="side" id="side">
+      <div class="side-head"><i class="ti ti-gauge"></i><div><strong>Horometros</strong><div class="small">STB Mantto</div></div></div>
+      <nav class="nav">
+        <button class="active" data-page="registro" onclick="go('registro')"><i class="ti ti-clipboard-plus"></i> Registro</button>
+        <button data-page="dashboard" onclick="go('dashboard')"><i class="ti ti-chart-line"></i> Dashboard</button>
+        <button data-page="historial" onclick="go('historial')"><i class="ti ti-history"></i> Historial</button>
+        <button data-page="alertas" onclick="go('alertas')"><i class="ti ti-alert-triangle"></i> Alertas</button>
+        <button data-page="admin" onclick="go('admin')" id="nav-admin"><i class="ti ti-settings"></i> Administrador</button>
+      </nav>
+      <div class="side-foot">
+        <strong id="user-name">Usuario</strong>
+        <div class="small" id="user-role">Rol</div>
+        <button class="btn" style="width:100%;margin-top:10px" onclick="logout()"><i class="ti ti-logout"></i> Salir</button>
+      </div>
+    </aside>
+
+    <main class="main">
+      <div class="top">
+        <button class="btn icon mobile-menu" onclick="toggleSide()"><i class="ti ti-menu-2"></i></button>
+        <div class="top-title" id="top-title">Registro</div>
+        <span class="topbar-badge" id="db-status"><i class="ti ti-database"></i> Supabase</span>
+      </div>
+
+      <section class="page active" id="page-registro">
+        <div class="section-title">
+          <h2>Registro diario</h2>
+          <p>Fecha automatica y usuario tomado del login. Puedes cargar varias maquinas en una tabla.</p>
+        </div>
+        <div class="card">
+          <div class="grid">
+            <div class="col-3"><label>Fecha y hora de registro</label><input id="reg-fecha" type="datetime-local" readonly></div>
+            <div class="col-3"><label>Usuario</label><input id="reg-user" readonly></div>
+            <div class="col-6 row" style="align-items:end;justify-content:flex-end">
+              <button class="btn" onclick="addRegRow()"><i class="ti ti-plus"></i> Agregar fila</button>
+              <button class="btn primary" onclick="saveRegistro()"><i class="ti ti-device-floppy"></i> Guardar</button>
+            </div>
+          </div>
+        </div>
+        <div class="table-wrap">
+          <table class="reg-table">
+            <thead><tr><th>Equipo</th><th>Descripcion equipo</th><th>Horometro actual</th><th>Observacion</th><th></th></tr></thead>
+            <tbody id="reg-body"></tbody>
+          </table>
+        </div>
+      </section>
+
+      <section class="page" id="page-dashboard">
+        <div class="section-title"><h2>Dashboard</h2><p>Elige el equipo principal y compara su consumo mensual con dos maquinas adicionales.</p></div>
+        <div class="card">
+          <div class="grid">
+            <div class="col-4"><label>Equipo principal</label><select id="dash-main" onchange="renderDashboard()"></select></div>
+            <div class="col-4"><label>Comparar con</label><select id="dash-c1" onchange="renderDashboard()"></select></div>
+            <div class="col-4"><label>Comparar con</label><select id="dash-c2" onchange="renderDashboard()"></select></div>
+          </div>
+        </div>
+        <div class="card">
+          <h3>Timeline de hitos de mantenimiento</h3>
+          <div id="timeline"></div>
+        </div>
+        <div class="metrics" id="dash-metrics"></div>
+        <div class="card">
+          <h3>Consumo promedio Mes</h3>
+          <p class="hint">Muestra los ultimos 12 meses; desplaza horizontalmente para ver meses anteriores.</p>
+          <div class="chart-frame">
+            <div class="monthly-y-axis" id="monthly-y-axis"></div>
+            <div class="chart-scroll" id="chartMonthlyScroll"><div class="chart-inner" id="chartMonthlyInner"><canvas id="chartMonthly"></canvas></div></div>
+          </div>
+        </div>
+        <div class="compare" id="compare-cards"></div>
+      </section>
+
+      <section class="page" id="page-historial">
+        <div class="section-title"><h2>Historial</h2><p>Los tecnicos solo editan el ultimo registro por maquina. El administrador edita cualquier lectura.</p></div>
+        <div class="card">
+          <div class="grid">
+            <div class="col-4"><label>Filtro equipo</label><select id="hist-filter" onchange="renderHistorial()"></select></div>
+            <div class="col-8 row" style="align-items:end"><span class="badge info" id="hist-note">Modo tecnico</span></div>
+          </div>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead><tr id="hist-head-row"><th>Fecha y hora</th><th>Usuario</th><th>Equipo</th><th>Accion</th><th>Descripcion</th><th>Horometro</th><th>Observacion</th><th>Estado</th></tr></thead>
+            <tbody id="hist-body"></tbody>
+          </table>
+        </div>
+      </section>
+
+      <section class="page" id="page-alertas">
+        <div class="section-title"><h2>Alertas</h2><p>Pronostico con consumo promedio diario y mensajes 30, 10 y 7 dias antes.</p></div>
+        <div class="metrics" id="alert-metrics"></div>
+        <div class="alert-list" id="alert-list"></div>
+      </section>
+
+      <section class="page" id="page-admin">
+        <div class="section-title"><h2>Administrador</h2><p>Administra equipos, usuarios, contactos de WhatsApp y reglas de alerta.</p></div>
+        <div class="grid">
+          <div class="col-6 card">
+            <h3>Equipos y hitos</h3>
+            <div class="grid">
+              <div class="col-3"><label>ID</label><input id="adm-eq-id" placeholder="CO03"></div>
+              <div class="col-5"><label>Descripcion</label><input id="adm-eq-desc" placeholder="Compresor"></div>
+              <div class="col-4"><label>Hitos horas</label><input id="adm-eq-hitos" value="2000,4000,8000,16000,32000"></div>
+              <div class="col-4"><label>Horometro base</label><input id="adm-eq-base" type="number" min="0" value="0"></div>
+              <div class="col-4"><label>Inicio ciclo hitos</label><input id="adm-eq-ciclo" type="number" min="0" value="0"></div>
+              <div class="col-4"><label>Promedio manual h/dia</label><input id="adm-eq-prom" type="number" step="0.1" placeholder="Opcional"></div>
+              <div class="col-4"><label>Compensacion</label><input id="adm-eq-comp" type="number" step="0.1" value="0"></div>
+              <div class="col-4 row" style="align-items:end"><button class="btn primary" onclick="saveEquipo()"><i class="ti ti-device-floppy"></i> Guardar equipo</button></div>
+              <div class="col-4 row" style="align-items:end"><button class="btn" onclick="reiniciarCicloEquipo()"><i class="ti ti-refresh"></i> Reiniciar ciclo</button></div>
+            </div>
+            <div class="table-wrap" style="margin-top:12px"><table><thead><tr><th>Equipo</th><th>Descripcion</th><th>Hitos</th><th>Comp.</th><th>Inicio ciclo</th><th>Actual</th><th></th></tr></thead><tbody id="equipos-body"></tbody></table></div>
+          </div>
+          <div class="col-6 card">
+            <h3>Reglas de alerta</h3>
+            <div class="grid">
+              <div class="col-4"><label>Alerta dias</label><input id="adm-alert-days" type="number" min="1" step="1" value="30"></div>
+              <div class="col-4"><label>Peligro dias</label><input id="adm-danger-days" type="number" min="1" step="1" value="10"></div>
+              <div class="col-4"><label>Critico dias</label><input id="adm-critical-days" type="number" min="1" step="1" value="7"></div>
+              <div class="col-12 row" style="align-items:end"><button class="btn primary" onclick="saveAlertConfig()"><i class="ti ti-device-floppy"></i> Guardar reglas</button></div>
+            </div>
+          </div>
+          <div class="col-6 card">
+            <h3>Usuarios</h3>
+            <div class="grid">
+              <div class="col-3"><label>Codigo</label><input id="adm-u-codigo" inputmode="numeric" maxlength="8" placeholder="12345678"></div>
+              <div class="col-3"><label>Nombre</label><input id="adm-u-name"></div>
+              <div class="col-2"><label>Rol</label><select id="adm-u-role"><option>TECNICO</option><option>SUPERVISOR</option><option>ADMIN</option></select></div>
+              <div class="col-2"><label>Numero</label><input id="adm-u-numero" placeholder="+51999999999"></div>
+              <div class="col-2 row" style="align-items:end"><button class="btn primary" onclick="saveUsuario()"><i class="ti ti-user-plus"></i></button></div>
+            </div>
+            <div class="table-wrap" style="margin-top:12px"><table><thead><tr><th>Codigo</th><th>Nombre</th><th>Rol</th><th>Numero</th><th></th></tr></thead><tbody id="usuarios-body"></tbody></table></div>
+          </div>
+          <div class="col-6 card">
+            <h3>Contactos WhatsApp</h3>
+            <div class="grid">
+              <div class="col-4"><label>Nombre</label><input id="adm-w-name"></div>
+              <div class="col-4"><label>Numero WhatsApp</label><input id="adm-w-num" placeholder="+51999999999"></div>
+              <div class="col-4 row" style="align-items:end"><button class="btn primary" onclick="saveWhats()"><i class="ti ti-brand-whatsapp"></i> Guardar</button></div>
+            </div>
+            <div class="table-wrap" style="margin-top:12px"><table><thead><tr><th>Nombre</th><th>Numero</th><th></th></tr></thead><tbody id="whats-body"></tbody></table></div>
+          </div>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <script>
+    const API = '/api/db';
+    const STORAGE_DB = 'horometros.cache.v1';
+    const STORAGE_SESSION = 'horometros.session.v1';
+    const STORAGE_PENDING = 'horometros.pending.v1';
+    const TEST_ADMIN = {
+      Codigo:'12345678',
+      Nombre:'Administrador de prueba',
+      Rol:'ADMIN',
+      Contrasena:'12345678',
+      Numero:'',
+      Activo:true
+    };
+    const pad2 = (n) => String(n).padStart(2,'0');
+    const localDateTimeISO = (date=new Date()) => `${date.getFullYear()}-${pad2(date.getMonth()+1)}-${pad2(date.getDate())}T${pad2(date.getHours())}:${pad2(date.getMinutes())}`;
+    const todayISO = () => localDateTimeISO().slice(0,10);
+    const nowISO = () => localDateTimeISO();
+    const uid = (p) => p + '-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2,6);
+    const fmt = (n, d=0) => Number.isFinite(Number(n)) ? Number(n).toFixed(d) : '-';
+    const byId = (id) => document.getElementById(id);
+    const fmtDate = (iso) => {
+      if(!iso) return '';
+      const months = ['Ene','Feb','Mar','Abr','May','Jun','Jul','Ago','Sep','Oct','Nov','Dic'];
+      const [y,m,d] = String(iso).slice(0,10).split('-').map(Number);
+      if(!y || !m || !d) return iso;
+      return `${String(d).padStart(2,'0')} ${months[m - 1]} ${y}`;
+    };
+    function parseDateParts(raw){
+      if(!raw) return null;
+      const text = String(raw).trim().replace(' ', 'T');
+      let m = text.match(/^(\d{4})-(\d{2})-(\d{2})(?:T(\d{2}):(\d{2})(?::(\d{2}))?)?/);
+      if(m) return {y:+m[1],mo:+m[2],d:+m[3],h:+(m[4]||0),mi:+(m[5]||0),s:+(m[6]||0)};
+      m = String(raw).trim().match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})(?:\s+(\d{1,2}):(\d{2})(?::(\d{2}))?)?/);
+      if(m){
+        const first = +m[1], second = +m[2];
+        const month = first > 12 && second <= 12 ? second : first;
+        const day = first > 12 && second <= 12 ? first : second;
+        return {y:+m[3],mo:month,d:day,h:+(m[4]||0),mi:+(m[5]||0),s:+(m[6]||0)};
+      }
+      const parsed = new Date(raw);
+      return Number.isNaN(parsed.getTime()) ? null : {y:parsed.getFullYear(),mo:parsed.getMonth()+1,d:parsed.getDate(),h:parsed.getHours(),mi:parsed.getMinutes(),s:parsed.getSeconds()};
+    }
+    function dateTimeMs(raw){
+      const p = parseDateParts(raw);
+      return p ? new Date(p.y, p.mo - 1, p.d, p.h, p.mi, p.s).getTime() : 0;
+    }
+    const dateTimeInputValue = (raw) => {
+      if(!raw) return '';
+      const p = parseDateParts(raw);
+      return p ? `${p.y}-${pad2(p.mo)}-${pad2(p.d)}T${pad2(p.h)}:${pad2(p.mi)}` : '';
+    };
+
+    const emptyDb = () => ({
+      usuarios:[],
+      equipos:[],
+      hitos:[],
+      lecturas:[],
+      contactos:[],
+      notificaciones:[],
+      compensaciones:[],
+      servicios:[],
+      configuracion:[]
+    });
+    function seedTestData(){
+      const isEmpty = !Array.isArray(db.equipos) || db.equipos.length === 0;
+      if(!isEmpty) return false;
+
+      const demoEquipos = [
+        {EquipoID:'CO01',DescripcionEquipo:'Compresor IR1',Area:'Compresores',HorometroBase:40000,FactorCompensacion:0,CicloBaseHorometro:40000,PromedioDiarioManual:'',UsarPromedioManual:false,Activo:true,EsDemo:true},
+        {EquipoID:'CO02',DescripcionEquipo:'Compresor IR2',Area:'Compresores',HorometroBase:12000,FactorCompensacion:0,CicloBaseHorometro:12000,PromedioDiarioManual:'',UsarPromedioManual:false,Activo:true,EsDemo:true},
+        {EquipoID:'GE01',DescripcionEquipo:'Grupo electrogeno 1',Area:'Generacion',HorometroBase:0,FactorCompensacion:0,CicloBaseHorometro:0,PromedioDiarioManual:'',UsarPromedioManual:false,Activo:true,EsDemo:true}
+      ];
+      const demoHitos = [2000,4000,8000,16000,32000];
+      const series = {
+        CO01:[40520,40780,41020,41240,41490,41750],
+        CO02:[14500,14800,15100,15400,15700,15910],
+        GE01:[4300,4680,5050,5410,5750,6100]
+      };
+      const descriptions = Object.fromEntries(demoEquipos.map(e => [e.EquipoID,e.DescripcionEquipo]));
+      const demoLecturas = [];
+      Object.entries(series).forEach(([equipoId,values]) => {
+        values.forEach((horometro,index) => {
+          const date = new Date();
+          date.setDate(15);
+          date.setHours(8,0,0,0);
+          date.setMonth(date.getMonth() - (values.length - 1 - index));
+          const fechaHora = localDateTimeISO(date);
+          demoLecturas.push({
+            LecturaID:`DEMO-${equipoId}-${fechaHora.slice(0,7)}`,
+            FechaHora:fechaHora,
+            Fecha:fechaHora.slice(0,10),
+            UsuarioID:TEST_ADMIN.Codigo,
+            UsuarioNombre:TEST_ADMIN.Nombre,
+            EquipoID:equipoId,
+            DescripcionEquipo:descriptions[equipoId],
+            HorometroActual:horometro,
+            HorometroAjustado:horometro,
+            Observacion:index === values.length - 1 ? 'Lectura de prueba vigente' : 'Dato historico de prueba',
+            EsUltimo:index === values.length - 1,
+            EsDemo:true
+          });
+        });
+      });
+
+      db.equipos = demoEquipos;
+      db.hitos = demoEquipos.flatMap(e => demoHitos.map(horas => ({
+        HitoEquipoID:`DEMO-H-${e.EquipoID}-${horas}`,
+        EquipoID:e.EquipoID,
+        Horas:horas,
+        Activo:true,
+        EsDemo:true
+      })));
+      db.lecturas = demoLecturas;
+      if(!db.contactos?.length){
+        db.contactos = [{ContactoID:'DEMO-W-01',Nombre:'Contacto de prueba',NumeroWhatsApp:'51900000000',RecibeAlerta30:true,RecibePeligro10:true,RecibePeligro7:true,Activo:true,EsDemo:true}];
+      }
+      if(!db.configuracion?.length){
+        db.configuracion = [
+          {Clave:'DiasAlerta',Valor:'30',Descripcion:'Dias para alerta preventiva',EsDemo:true},
+          {Clave:'DiasPeligro1',Valor:'10',Descripcion:'Dias para peligro',EsDemo:true},
+          {Clave:'DiasPeligro2',Valor:'7',Descripcion:'Dias para peligro final',EsDemo:true}
+        ];
+      }
+      normalizeDb();
+      persist();
+      return true;
+    }
+    let db = emptyDb();
+    let currentUser = null;
+    var monthlyChart = null;
+    let syncTimer = null;
+
+    function normalizeDb(){
+      db.usuarios = (db.usuarios || []).map(u => ({
+        Codigo:String(u.Codigo || u.UsuarioID || '').trim(),
+        Nombre:u.Nombre || '',
+        Rol:String(u.Rol || 'TECNICO').toUpperCase(),
+        Contrasena:String(u.Contrasena || u.Password || '').trim(),
+        Numero:u.Numero || u.Telefono || '',
+        Activo:u.Activo !== false
+      })).filter(u => u.Codigo);
+      const testAdminIndex = db.usuarios.findIndex(u => u.Codigo === TEST_ADMIN.Codigo);
+      if(testAdminIndex >= 0) db.usuarios[testAdminIndex] = {...db.usuarios[testAdminIndex], ...TEST_ADMIN};
+      else db.usuarios.push({...TEST_ADMIN});
+      db.equipos = (db.equipos || []).map(e => ({
+        ...e,
+        HorometroBase:Number(e.HorometroBase || 0),
+        FactorCompensacion:Number(e.FactorCompensacion || 0),
+        CicloBaseHorometro:Number(e.CicloBaseHorometro || 0),
+        PromedioDiarioManual:e.PromedioDiarioManual === '' ? '' : Number(e.PromedioDiarioManual || 0),
+        UsarPromedioManual:isTrueLike(e.UsarPromedioManual),
+        Activo:e.Activo !== false && String(e.Activo).toLowerCase() !== 'false'
+      }));
+      db.lecturas = (db.lecturas || []).map(l => ({
+        ...l,
+        HorometroActual:Number(l.HorometroActual || 0),
+        HorometroAjustado:Number(l.HorometroAjustado || l.HorometroActual || 0),
+        EsUltimo:isTrueLike(l.EsUltimo)
+      }));
+    }
+
+    const isTrueLike = raw => ["true","t","yes","y","si","s","1","activo","active"].includes(String(raw).trim().toLowerCase());
+    function readStorage(key, fallback){
+      try{ return JSON.parse(localStorage.getItem(key) || 'null') ?? fallback; }catch{ return fallback; }
+    }
+    function writeStorage(key, value){
+      try{ localStorage.setItem(key, JSON.stringify(value)); }catch{}
+    }
+    function persist(){ writeStorage(STORAGE_DB, db); }
+    function pendingOps(){ return readStorage(STORAGE_PENDING, []); }
+    function setPendingOps(ops){ writeStorage(STORAGE_PENDING, ops); updatePendingBadge(); }
+    function updatePendingBadge(){
+      const btn = document.getElementById('pending-badge');
+      if(btn) btn.textContent = pendingOps().length ? `${pendingOps().length}` : '';
+    }
+    function queueOperation(body, label){
+      const id = body.rows?.map(row => row.LecturaID || row.HitoEquipoID || row.EquipoID || row.Codigo || row.ContactoID || '').filter(Boolean).join('|') || uid('OP');
+      const ops = pendingOps();
+      if(!ops.some(op => op.id === id && op.table === body.table && op.action === body.action)){
+        ops.push({id, label, body, createdAt:new Date().toISOString()});
+        setPendingOps(ops);
+      }
+    }
+    async function flushPending(){
+      const ops = pendingOps();
+      if(!ops.length) return;
+      const remaining = [];
+      for(const op of ops){
+        try{
+          await apiCall(op.body);
+        }catch(err){
+          remaining.push(op);
+        }
+      }
+      setPendingOps(remaining);
+      if(remaining.length !== ops.length) renderAll();
+    }
+    function mergeRows(collection, key, rows){
+      const map = new Map((db[collection] || []).map(row => [String(row[key]), row]));
+      rows.forEach(row => map.set(String(row[key]), {...(map.get(String(row[key])) || {}), ...row}));
+      db[collection] = [...map.values()];
+      persist();
+    }
+    function configValue(key, fallback){
+      const row = (db.configuracion || []).find(c => String(c.Clave || '').trim() === key);
+      const value = Number(row?.Valor);
+      return Number.isFinite(value) && value > 0 ? value : fallback;
+    }
+    function alertConfig(){
+      const alerta = configValue('DiasAlerta', 30);
+      const peligro = configValue('DiasPeligro1', 10);
+      const critico = configValue('DiasPeligro2', 7);
+      return {
+        alerta:Math.max(alerta, peligro, critico),
+        peligro:Math.max(peligro, critico),
+        critico
+      };
+    }
+    function upsertConfigLocal(key, value, descripcion){
+      const rows = db.configuracion || (db.configuracion = []);
+      let row = rows.find(c => String(c.Clave || '').trim() === key);
+      if(!row){
+        row = {Clave:key, Valor:String(value), Descripcion:descripcion};
+        rows.push(row);
+      }
+      row.Valor = String(value);
+      row.Descripcion = descripcion;
+      return row;
+    }
+    function prepareLecturaRow(row){
+      if(!row) return row;
+      return {
+        ...row,
+        EsUltimo:row.EsUltimo === undefined || row.EsUltimo === '' ? true : isTrueLike(row.EsUltimo)
+      };
+    }
+    function prepareApiBody(body){
+      if(body?.table === 'LecturasHorometro' && Array.isArray(body.rows)){
+        return {...body, rows:body.rows.map(prepareLecturaRow)};
+      }
+      return body;
+    }
+    function parseHitosText(raw){
+      raw = String(raw || '').trim();
+      if(!raw) return [];
+      let parts;
+      if(raw.includes(',')) parts = raw.split(',');
+      else if(/^\d+$/.test(raw)){
+        const known = [2000,4000,6000,8000,10000,12000,14000,16000,18000,20000,22000,24000,26000,28000,30000,32000];
+        parts = known.filter(v => raw.includes(String(v))).map(String);
+      }else parts = raw.match(/\d+/g) || [];
+      return [...new Set(parts.map(x => Number(String(x).trim())).filter(Boolean))].sort((a,b)=>a-b);
+    }
+    function formatHitos(raw){
+      const values = Array.isArray(raw) ? raw : parseHitosText(raw);
+      return values.map(Number).filter(Boolean).sort((a,b)=>a-b).join(',');
+    }
+    function rowsFromResponse(data){
+      if(Array.isArray(data)) return data;
+      if(Array.isArray(data?.Rows)) return data.Rows;
+      return [];
+    }
+    async function apiCall(body){
+      body = prepareApiBody(body);
+      const res = await fetch(API, {
+        method:'POST',
+        headers:{
+          'Content-Type':'application/json',
+          ...(currentUser?.Token ? {'Authorization':`Bearer ${currentUser.Token}`} : {})
+        },
+        body:JSON.stringify(body)
+      });
+      const text = await res.text();
+      let data;
+      try{ data = text ? JSON.parse(text) : {}; }catch{ data = {raw:text}; }
+      if(!res.ok || data?.error){
+        const msg = data?.error || data?.Message || data?.message || data?.raw || text || 'Error API';
+        throw new Error(`HTTP ${res.status}: ${msg}`);
+      }
+      return data;
+    }
+    function isNetworkError(err){
+      if(!navigator.onLine) return true;
+      return err instanceof TypeError || /Failed to fetch|NetworkError|Load failed|fetch/i.test(String(err?.message || ''));
+    }
+    function setDbStatus(label='Supabase', state=''){
+      const el = byId('db-status');
+      if(!el) return;
+      el.className = `topbar-badge ${state}`.trim();
+      el.innerHTML = `<i class="ti ti-database"></i> ${label}`;
+    }
+    function setLoginLoading(active){
+      const el = byId('login-loading');
+      if(el) el.classList.toggle('active', active);
+    }
+    async function findTable(table){
+      return rowsFromResponse(await apiCall({action:'find', table}));
+    }
+    async function loadOptionalData(){
+      const [notificaciones,servicios,configuracion] = await Promise.all([
+        findTable('NotificacionesWhatsApp'),
+        findTable('ServiciosMantenimiento'),
+        findTable('Configuracion')
+      ]);
+      Object.assign(db,{notificaciones,servicios,configuracion});
+      normalizeDb();
+      persist();
+      renderAlertas();
+      renderAdmin();
+    }
+    async function loadRemoteData({optional=false}={}){
+      setDbStatus('Conectando', '');
+      await flushPending();
+      const [
+        usuarios,equipos,hitos,lecturas,contactos
+      ] = await Promise.all([
+        findTable('Usuarios'),
+        findTable('Equipos'),
+        findTable('HitosEquipo'),
+        findTable('LecturasHorometro'),
+        findTable('ContactosWhatsApp')
+      ]);
+      db = {...db, usuarios,equipos,hitos,lecturas,contactos};
+      normalizeDb();
+      persist();
+      setDbStatus('Supabase', 'ok');
+      if(optional) loadOptionalData().catch(()=>{});
+    }
+    async function login(){
+      const user = byId('login-user').value.trim();
+      const pass = byId('login-pass').value;
+      if(!/^\d{8}$/.test(user)){ byId('login-error').textContent = 'Ingresa un codigo de 8 digitos.'; return; }
+      if(!pass){ byId('login-error').textContent = 'Ingresa la contrasena.'; return; }
+      byId('login-error').textContent = '';
+      setLoginLoading(true);
+      try{
+        const isTestAdmin = user === TEST_ADMIN.Codigo && pass === TEST_ADMIN.Contrasena;
+        let found;
+        try{
+          found = await apiCall({action:'login', payload:{user, password:pass}});
+        }catch(loginError){
+          if(!isTestAdmin) throw loginError;
+          found = {...TEST_ADMIN};
+        }
+        if(!found || !found.Codigo){ byId('login-error').textContent = 'Usuario o clave no validos.'; return; }
+        currentUser = found;
+        try{
+          await loadRemoteData({optional:true});
+          if(isTestAdmin) seedTestData();
+        }catch(loadError){
+          if(!isTestAdmin) throw loadError;
+          db = readStorage(STORAGE_DB, emptyDb());
+          normalizeDb();
+          seedTestData();
+          persist();
+          setDbStatus('Datos locales', '');
+        }
+        writeStorage(STORAGE_SESSION, found);
+        enterApp(found);
+      }catch(err){
+        const cachedUser = readStorage(STORAGE_SESSION, null);
+        const cachedDb = readStorage(STORAGE_DB, null);
+        if(cachedUser?.Codigo === user && cachedDb){
+          currentUser = cachedUser;
+          db = cachedDb;
+          normalizeDb();
+          enterApp(cachedUser);
+          return;
+        }
+        byId('login-error').textContent = 'Sin conexion con Supabase: ' + err.message;
+      }finally{
+        setLoginLoading(false);
+      }
+    }
+    function enterApp(user){
+      byId('login').style.display = 'none';
+      byId('app').style.display = 'block';
+      byId('user-name').textContent = user.Nombre;
+      byId('user-role').textContent = user.Rol;
+      byId('reg-user').value = user.Nombre;
+      byId('reg-fecha').readOnly = user.Rol !== 'ADMIN';
+      byId('nav-admin').style.display = user.Rol === 'ADMIN' ? 'flex' : 'none';
+      init();
+      updatePendingBadge();
+      clearInterval(syncTimer);
+      syncTimer = setInterval(() => {
+        flushPending().then(()=>setDbStatus('Supabase','ok')).catch(()=>{});
+      }, 60000);
+    }
+    function logout(){
+      try{ localStorage.removeItem(STORAGE_SESSION); }catch{}
+      location.reload();
+    }
+    function toggleSide(){ byId('side').classList.toggle('open'); }
+    function closeSideFromOutside(event){
+      const side = byId('side');
+      if(!side?.classList.contains('open')) return;
+      if(!window.matchMedia('(max-width:950px)').matches) return;
+      if(side.contains(event.target) || event.target.closest('.mobile-menu')) return;
+      side.classList.remove('open');
+    }
+    function go(page){
+      document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
+      document.querySelectorAll('.nav button').forEach(b => b.classList.toggle('active', b.dataset.page === page));
+      byId('page-' + page).classList.add('active');
+      byId('top-title').textContent = page.charAt(0).toUpperCase() + page.slice(1);
+      if(page === 'registro') byId('reg-fecha').value = dateTimeInputValue(nowISO());
+      byId('side').classList.remove('open');
+      renderAll();
+    }
+
+    function init(){
+      byId('reg-fecha').value = dateTimeInputValue(nowISO());
+      if(!byId('reg-body').children.length) preloadRegistroHistorial();
+      refreshSelects();
+      renderAll();
+    }
+    function activeEquipos(){ return db.equipos.filter(e => e.Activo !== false); }
+    function equipo(id){ return db.equipos.find(e => e.EquipoID === id); }
+    function lecturaTime(l){ return dateTimeMs(l?.FechaHora || (l?.Fecha ? l.Fecha + ' 00:00:00' : '')); }
+    function lecturasEquipo(id){ return db.lecturas.filter(l => l.EquipoID === id).sort((a,b) => lecturaTime(a) - lecturaTime(b)); }
+    function latest(id){ const rows = lecturasEquipo(id); return rows[rows.length - 1] || null; }
+    function horometroBase(e){ return Number(e?.HorometroBase || 0); }
+    function fechaBaseTime(e){ return dateTimeMs(e?.FechaBase || '') || 0; }
+    function cicloBase(e){
+      const ciclo = Number(e?.CicloBaseHorometro || 0);
+      return ciclo > 0 ? ciclo : horometroBase(e);
+    }
+    function lecturasDesdeBase(e){
+      const base = horometroBase(e);
+      const rows = lecturasEquipo(e.EquipoID)
+        .filter(l => Number(l.HorometroAjustado || l.HorometroActual || 0) >= base)
+        .sort((a,b) => lecturaTime(a) - lecturaTime(b));
+      if(!base) return rows;
+      const firstRowTime = rows[0] ? lecturaTime(rows[0]) : 0;
+      const configuredBaseTime = fechaBaseTime(e);
+      const baseTime = firstRowTime
+        ? (configuredBaseTime ? Math.min(configuredBaseTime, Math.max(0, firstRowTime - 60000)) : Math.max(0, firstRowTime - 60000))
+        : (configuredBaseTime || dateTimeMs(nowISO()));
+      return [{LecturaID:`BASE-${e.EquipoID}`,EquipoID:e.EquipoID,FechaHora:localDateTimeISO(new Date(baseTime)),Fecha:localDateTimeISO(new Date(baseTime)).slice(0,10),HorometroActual:base,HorometroAjustado:base,EsBase:true}, ...rows]
+        .sort((a,b) => lecturaTime(a) - lecturaTime(b));
+    }
+    function hitos(e){
+      const fromTable = (db.hitos || [])
+        .filter(h => String(h.EquipoID) === String(e.EquipoID) && h.Activo !== false && String(h.Activo).toLowerCase() !== 'false')
+        .map(h => Number(h.Horas))
+        .filter(Boolean);
+      if(fromTable.length) return [...new Set(fromTable)].sort((a,b)=>a-b);
+      return parseHitosText(e.HitosHoras || '2000,4000,8000,16000,32000');
+    }
+    function hitoRowsEquipo(id){
+      return (db.hitos || [])
+        .filter(h => String(h.EquipoID) === String(id))
+        .sort((a,b) => Number(a.Horas) - Number(b.Horas));
+    }
+    function horometroActual(e){
+      const rows = lecturasDesdeBase(e).filter(l => !l.EsBase);
+      const last = rows[rows.length - 1];
+      return Math.max(horometroBase(e), last ? Number(last.HorometroAjustado || last.HorometroActual || 0) : 0);
+    }
+    function promedioDiario(e){
+      if(e.UsarPromedioManual && Number(e.PromedioDiarioManual) > 0) return Number(e.PromedioDiarioManual);
+      const rows = lecturasDesdeBase(e);
+      if(rows.length < 2) return 0;
+      const first = rows[0], last = rows[rows.length - 1];
+      const days = Math.max(1, (lecturaTime(last) - lecturaTime(first)) / 86400000);
+      return Math.max(0, (Number(last.HorometroAjustado) - Number(first.HorometroAjustado)) / days);
+    }
+    function horasUso(e){
+      return Math.max(0, horometroActual(e) - horometroBase(e));
+    }
+    function nextMaintenance(e){
+      const current = horometroActual(e);
+      const hs = hitos(e);
+      const base = cicloBase(e);
+      const elapsed = Math.max(0, current - base);
+      const maxHito = Math.max(...hs);
+      const pos = elapsed;
+      const epsilon = 0.0001;
+      const dueNow = hs.filter(h => elapsed > 0 && Math.abs(elapsed % h) < epsilon);
+      const targets = hs.map(h => {
+        const multiplier = dueNow.includes(h) ? Math.floor(elapsed / h) : Math.floor(elapsed / h) + 1;
+        return {hito:h, target:base + multiplier * h};
+      });
+      const selected = dueNow.length
+        ? {hito:Math.max(...dueNow), target:current}
+        : targets.reduce((best,item) => item.target < best.target ? item : best, targets[0]);
+      const nextLocal = selected.hito;
+      const target = selected.target;
+      const avg = promedioDiario(e);
+      const days = avg > 0 ? Math.ceil((target - current) / avg) : null;
+      const date = days === null ? '' : new Date(Date.now() + days * 86400000).toISOString().slice(0,10);
+      return {current,pos,nextLocal,target,hoursLeft:target-current,avg,days,date,dueNow,targets,base,maxHito};
+    }
+    function alertState(e){
+      const n = nextMaintenance(e);
+      const cfg = alertConfig();
+      if(n.days === null) return {state:'SIN DATOS', cls:'info', days:null, n};
+      if(n.days <= cfg.peligro) return {state:'PELIGRO', cls:'danger-b', days:n.days, n};
+      if(n.days <= cfg.alerta) return {state:'ALERTA', cls:'warn', days:n.days, n};
+      return {state:'NORMAL', cls:'ok', days:n.days, n};
+    }
+
+    function refreshSelects(){
+      const opts = activeEquipos().map(e => `<option value="${e.EquipoID}">${e.EquipoID} - ${e.DescripcionEquipo}</option>`).join('');
+      ['dash-main','dash-c1','dash-c2','hist-filter'].forEach(id => {
+        const el = byId(id); if(!el) return;
+        const old = el.value;
+        el.innerHTML = (id === 'hist-filter' ? '<option value="">Todos</option>' : '<option value="">Seleccione</option>') + opts;
+        if([...el.options].some(o => o.value === old)) el.value = old;
+      });
+      if(!byId('dash-main').value && activeEquipos()[0]) byId('dash-main').value = activeEquipos()[0].EquipoID;
+    }
+
+    function preloadRegistroHistorial(){
+      const body = byId('reg-body');
+      body.innerHTML = '';
+      const equiposConHistorial = activeEquipos().filter(e => latest(e.EquipoID) || horometroBase(e));
+      if(!equiposConHistorial.length){
+        addRegRow();
+        return;
+      }
+      equiposConHistorial.forEach(e => {
+        const ult = latest(e.EquipoID);
+        addRegRow({
+          EquipoID:e.EquipoID,
+          HorometroAyuda:horometroActual(e) || ult?.HorometroActual || ult?.HorometroAjustado || '',
+          Observacion:''
+        });
+      });
+    }
+
+    function addRegRow(prefill={}){
+      const tr = document.createElement('tr');
+      tr.dataset.lecturaId = prefill.LecturaID || uid('L');
+      const help = prefill.HorometroAyuda ? `Ultimo: ${prefill.HorometroAyuda} h` : 'Ingresa lectura';
+      tr.innerHTML = `<td><select onchange="fillRegDesc(this)">${activeEquipos().map(e=>`<option value="${e.EquipoID}">${e.EquipoID}</option>`).join('')}</select></td>
+        <td><input readonly value=""></td>
+        <td><input type="number" min="0" step="0.1" value="${prefill.HorometroActual || ''}" placeholder="${help}"></td>
+        <td><textarea>${prefill.Observacion || ''}</textarea></td>
+        <td><button class="btn icon danger" onclick="this.closest('tr').remove()"><i class="ti ti-trash"></i></button></td>`;
+      byId('reg-body').appendChild(tr);
+      if(prefill.EquipoID) tr.cells[0].querySelector('select').value = prefill.EquipoID;
+      fillRegDesc(tr.cells[0].querySelector('select'));
+    }
+    function fillRegDesc(sel){
+      const e = equipo(sel.value);
+      const tr = sel.closest('tr');
+      tr.cells[1].querySelector('input').value = e?.DescripcionEquipo || '';
+    }
+    async function saveRegistro(){
+      const rows = [...byId('reg-body').querySelectorAll('tr')];
+      const selectedFecha = currentUser?.Rol === 'ADMIN' && byId('reg-fecha').value ? byId('reg-fecha').value : nowISO();
+      const now = selectedFecha.length === 16 ? selectedFecha + ':00' : selectedFecha;
+      byId('reg-fecha').value = dateTimeInputValue(now);
+      const created = [];
+      const previousUpdates = new Map();
+      rows.forEach(tr => {
+        const eq = equipo(tr.cells[0].querySelector('select').value);
+        const rawHorometro = tr.cells[2].querySelector('input').value.trim();
+        if(!eq || rawHorometro === '') return;
+        const h = Number(rawHorometro);
+        if(!Number.isFinite(h)) return;
+        const fecha = now.slice(0,10);
+        const stableId = `L-${eq.EquipoID}-${fecha}-${currentUser.Codigo}`;
+        tr.dataset.lecturaId = tr.dataset.lecturaId && tr.dataset.lecturaId.startsWith(`L-${eq.EquipoID}-${fecha}`)
+          ? tr.dataset.lecturaId
+          : stableId;
+        const prev = latest(eq.EquipoID);
+        if(prev?.LecturaID && prev.LecturaID !== tr.dataset.lecturaId){
+          previousUpdates.set(prev.LecturaID, {...prev, EsUltimo:false});
+        }
+        created.push({
+          LecturaID:tr.dataset.lecturaId || uid('L'), FechaHora:now, Fecha:fecha, UsuarioID:currentUser.Codigo,
+          UsuarioNombre:currentUser.Nombre, EquipoID:eq.EquipoID, DescripcionEquipo:eq.DescripcionEquipo,
+          HorometroActual:h, HorometroAjustado:h + Number(eq.FactorCompensacion || 0), Observacion:tr.cells[3].querySelector('textarea').value,
+          EsUltimo:true
+        });
+      });
+      if(!created.length){ setDbStatus('Supabase', 'ok'); return; }
+      const rowsToSave = [...previousUpdates.values(), ...created].map(prepareLecturaRow);
+      try{
+        setDbStatus('Guardando', '');
+        await apiCall({action:'upsert', table:'LecturasHorometro', rows:rowsToSave});
+        mergeRows('lecturas', 'LecturaID', rowsToSave);
+        byId('reg-body').innerHTML = '';
+        preloadRegistroHistorial();
+        renderAll();
+        setDbStatus('Supabase', 'ok');
+      }catch(err){
+        console.error('Error guardando LecturasHorometro en Supabase', err);
+        if(isNetworkError(err)){
+          rowsToSave.forEach(row => queueOperation({action:'upsert', table:'LecturasHorometro', rows:[row]}, `Registro ${row.EquipoID}`));
+          mergeRows('lecturas', 'LecturaID', rowsToSave);
+          persist();
+          byId('reg-body').innerHTML = '';
+          preloadRegistroHistorial();
+          renderAll();
+          setDbStatus('Pendiente local', 'warn');
+          alert('Sin conexion real. Registro guardado localmente y pendiente de sincronizar.');
+          return;
+        }
+        setDbStatus('Error Supabase', 'error');
+        alert('No se guardo en Supabase. Revisa la tabla tbLecturasHorometro y las variables de Vercel. Detalle: ' + err.message);
+      }
+    }
+
+    function renderDashboard(){
+      const main = equipo(byId('dash-main').value) || activeEquipos()[0];
+      if(!main) return;
+      const n = nextMaintenance(main);
+      const hitoLabel = n.dueNow?.length ? n.dueNow.join(' + ') + ' h' : n.nextLocal + ' h';
+      byId('dash-metrics').innerHTML = [
+        ['Horometro actual', fmt(n.current,1)],
+        ['Horas uso', fmt(horasUso(main),1) + ' h'],
+        ['Consumo diario promedio', fmt(n.avg,1) + ' h/dia'],
+        ['Consumo mensual promedio', fmt(n.avg * 30,1) + ' h/mes'],
+        ['Proximo mantenimiento', `${hitoLabel}<br><span class="small">Objetivo ${fmt(n.target,0)} h</span>`],
+        ['Fecha / dias faltantes', n.date ? `${fmtDate(n.date)}<br><span class="small">${n.days} dias</span>` : 'Sin datos']
+      ].map(m => `<div class="metric"><div class="v">${m[1]}</div><div class="k">${m[0]}</div></div>`).join('');
+      const selected = [byId('dash-main').value, byId('dash-c1').value, byId('dash-c2').value]
+        .filter(Boolean)
+        .map(equipo)
+        .filter(Boolean);
+      renderMonthlyChart(selected);
+      renderCompareCards(selected);
+      renderTimeline(main,n);
+    }
+    function monthlyConsumptionSeries(e){
+      const months = ['Ene','Feb','Mar','Abr','May','Jun','Jul','Ago','Sep','Oct','Nov','Dic'];
+      const rows = lecturasEquipo(e.EquipoID);
+      const grouped = new Map();
+      rows.forEach((row, index) => {
+        if(index === 0) return;
+        const prev = rows[index - 1];
+        const currentValue = Number(row.HorometroAjustado || row.HorometroActual || 0);
+        const prevValue = Number(prev.HorometroAjustado || prev.HorometroActual || 0);
+        if(!Number.isFinite(currentValue) || !Number.isFinite(prevValue) || prevValue <= 0) return;
+        const consumption = Math.max(0, currentValue - prevValue);
+        if(!Number.isFinite(consumption) || consumption <= 0) return;
+        const p = parseDateParts(row.FechaHora || row.Fecha);
+        if(!p) return;
+        const key = p.y + '-' + String(p.mo).padStart(2,'0');
+        const label = String(p.y).slice(2) + '.' + months[p.mo - 1];
+        grouped.set(key, {key, label, value:(grouped.get(key)?.value || 0) + consumption});
+      });
+      return [...grouped.entries()]
+        .sort(([a],[b]) => a.localeCompare(b))
+        .map(([, item]) => item);
+    }
+    function renderMonthlyChart(equipos){
+      const canvas = byId('chartMonthly');
+      if(!canvas) return;
+      const scroll = byId('chartMonthlyScroll');
+      const inner = byId('chartMonthlyInner');
+      const seriesByEquipo = equipos.map(e => ({equipo:e, series:monthlyConsumptionSeries(e)}));
+      let monthItems = [...new Map(seriesByEquipo.flatMap(item => item.series).map(item => [item.key, item])).values()]
+        .sort((a,b) => a.key.localeCompare(b.key));
+      const labels = monthItems.map(item => item.label);
+      const visibleWidth = scroll ? scroll.clientWidth : 960;
+      if(inner){
+        const monthWidth = Math.max(76, visibleWidth / 12);
+        inner.style.width = Math.max(visibleWidth, labels.length * monthWidth) + 'px';
+      }
+      const colors = ['#185FA5','#00B4D8','#C47A00'];
+      const datasets = seriesByEquipo.filter(item => item.series.length).map((item, index) => {
+        const map = new Map(item.series.map(x => [x.key, x.value]));
+        return {
+          label:item.equipo.EquipoID + ' - ' + item.equipo.DescripcionEquipo,
+          data:monthItems.map(month => map.has(month.key) ? map.get(month.key) : null),
+          borderColor:colors[index % colors.length],
+          backgroundColor:colors[index % colors.length] + '22',
+          fill:false,
+          tension:.42,
+          cubicInterpolationMode:'monotone',
+          pointRadius:4,
+          pointHoverRadius:5,
+          borderWidth:2
+        };
+      });
+      window.monthlyChartState = {
+        labels,
+        datasets:datasets.map(ds => ({label:ds.label, data:ds.data, color:ds.borderColor}))
+      };
+      const yMax = monthlyAxisMax(datasets);
+      renderMonthlyYAxis(yMax);
+      if(monthlyChart){ monthlyChart.destroy(); monthlyChart = null; }
+      if(!window.Chart){
+        drawFallbackLine(canvas, labels, datasets);
+        return;
+      }
+      const monthlyValueLabels = {
+        id:'monthlyValueLabels',
+        afterDraw(chart){
+          const {ctx, chartArea, scales} = chart;
+          const x = scales.x;
+          if(!x || !chartArea) return;
+          ctx.save();
+          ctx.font = '11px Segoe UI';
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'top';
+          chart.data.labels.forEach((label, i) => {
+            const xPos = x.getPixelForTick(i);
+            chart.data.datasets.forEach((ds, dsIndex) => {
+              const value = ds.data[i];
+              if(value === null || value === undefined || !Number.isFinite(Number(value))) return;
+              ctx.fillStyle = ds.borderColor;
+              ctx.fillText(fmt(value,1), xPos, chartArea.bottom + 24 + dsIndex * 14);
+            });
+          });
+          ctx.restore();
+        }
+      };
+      monthlyChart = new Chart(canvas, {
+        type:'line',
+        data:{labels,datasets},
+        options:{
+          responsive:true,
+          maintainAspectRatio:false,
+          layout:{padding:{bottom:datasets.length ? 22 + datasets.length * 14 : 10}},
+          plugins:{legend:{display:true,labels:{boxWidth:14,usePointStyle:true}},tooltip:{callbacks:{label:ctx=>ctx.dataset.label + ': ' + fmt(ctx.parsed.y,1)+' h/mes'}}},
+          scales:{
+            x:{title:{display:false},grid:{color:'rgba(24,95,165,.08)'},ticks:{font:{size:11},padding:4}},
+            y:{beginAtZero:true,max:yMax || undefined,title:{display:false},grid:{color:'rgba(24,95,165,.08)'},ticks:{display:false}}
+          }
+        },
+        plugins:[monthlyValueLabels]
+      });
+      if(scroll) requestAnimationFrame(() => { scroll.scrollLeft = scroll.scrollWidth; });
+    }
+    function monthlyAxisMax(datasets){
+      const values = datasets.flatMap(ds => ds.data).filter(value => value !== null && Number.isFinite(Number(value))).map(Number);
+      if(!values.length) return 0;
+      const rawMax = Math.max(...values);
+      const stepBase = Math.pow(10, Math.floor(Math.log10(Math.max(rawMax, 1))));
+      const scaled = rawMax / stepBase;
+      const nice = scaled <= 2 ? 2 : scaled <= 5 ? 5 : 10;
+      return nice * stepBase;
+    }
+    function renderMonthlyYAxis(max){
+      const axis = byId('monthly-y-axis');
+      if(!axis) return;
+      if(!max){
+        axis.innerHTML = '<div class="monthly-y-title">h/mes</div><div class="monthly-y-ticks"></div>';
+        return;
+      }
+      const ticks = [max, max * .75, max * .5, max * .25, 0];
+      axis.innerHTML = `<div class="monthly-y-title">h/mes</div><div class="monthly-y-ticks">${ticks.map(v => `<span class="monthly-y-tick" style="bottom:${(v/max)*100}%">${fmt(v,0)}</span>`).join('')}</div>`;
+    }
+    function drawFallbackLine(canvas, labels, datasets){
+      const ctx = canvas.getContext('2d');
+      const rect = canvas.parentElement.getBoundingClientRect();
+      canvas.width = Math.max(520, rect.width);
+      canvas.height = 330;
+      ctx.clearRect(0,0,canvas.width,canvas.height);
+      const pad = 42, w = canvas.width - pad * 2, h = canvas.height - pad * 2;
+      const values = datasets.flatMap(ds => ds.data).filter(value => value !== null && Number.isFinite(Number(value)));
+      if(!labels.length || !values.length){
+        ctx.fillStyle = '#5A7A9F';
+        ctx.font = '13px Segoe UI';
+        ctx.fillText('Sin datos mensuales', pad, pad + 18);
+        return;
+      }
+      const min = Math.min(...values), max = Math.max(...values), range = Math.max(1, max - min);
+      ctx.strokeStyle = '#C2D8F0'; ctx.lineWidth = 1;
+      ctx.beginPath(); ctx.moveTo(pad,pad); ctx.lineTo(pad,pad+h); ctx.lineTo(pad+w,pad+h); ctx.stroke();
+      datasets.forEach(ds => {
+        const pts = ds.data.map((v,i)=>v === null ? null : ({x:pad + (labels.length === 1 ? w/2 : i * w/(labels.length-1)), y:pad + h - ((v-min)/range)*h})).filter(Boolean);
+        if(!pts.length) return;
+        ctx.strokeStyle = ds.borderColor; ctx.lineWidth = 3; ctx.beginPath();
+        pts.forEach((p,i)=>{ if(i===0) ctx.moveTo(p.x,p.y); else ctx.lineTo(p.x,p.y); });
+        ctx.stroke();
+      });
+      ctx.fillStyle = '#0A2540'; ctx.font = '11px Segoe UI';
+      labels.forEach((label,i)=>{
+        const x = pad + (labels.length === 1 ? w/2 : i * w/(labels.length-1));
+        ctx.fillStyle = '#0A2540';
+        ctx.fillText(label, x - 18, pad+h+20);
+        datasets.forEach((ds, dsIndex) => {
+          const value = ds.data[i];
+          if(value === null || value === undefined || !Number.isFinite(Number(value))) return;
+          ctx.fillStyle = ds.borderColor;
+          ctx.fillText(fmt(value,1), x - 12, pad+h+36 + dsIndex * 14);
+        });
+      });
+    }
+    function renderCompareCards(equipos){
+      const wrap = byId('compare-cards');
+      if(!wrap) return;
+      wrap.innerHTML = equipos.map(e => {
+        const a = alertState(e), x = a.n;
+        return `<div class="card machine-card"><h3>${e.EquipoID} ${e.DescripcionEquipo}</h3>
+          <div class="small">Actual</div><strong>${fmt(x.current,1)} h</strong>
+          <div class="small" style="margin-top:8px">Consumo diario</div><strong>${fmt(x.avg,1)} h/dia</strong>
+          <div class="small" style="margin-top:8px">Consumo mensual</div><strong>${fmt(x.avg * 30,1)} h/mes</strong>
+          <div style="margin-top:10px"><span class="badge ${a.cls}">${a.state}${a.days !== null ? ' - ' + a.days + ' dias' : ''}</span></div>
+        </div>`;
+      }).join('');
+    }
+    function timelineHitoClass(h, hs){
+      const hierarchy = hs.slice().sort((a,b)=>b-a);
+      const active = hierarchy.find(level => h % level === 0) || 2000;
+      if(active >= 32000) return 'hito-32000';
+      if(active >= 16000) return 'hito-16000';
+      if(active >= 8000) return 'hito-8000';
+      if(active >= 4000) return 'hito-4000';
+      return 'hito-2000';
+    }
+    function timelineLegendDotClass(h){
+      if(h >= 32000) return 'h32000';
+      if(h >= 16000) return 'h16000';
+      if(h >= 8000) return 'h8000';
+      if(h >= 4000) return 'h4000';
+      return '';
+    }
+    function renderTimeline(e,n){
+      const hs = hitos(e), max = n.maxHito || Math.max(...hs), pos = Math.min(100, ((n.pos % max) / max) * 100);
+      const ticks = [];
+      for(let h=2000; h<=max; h+=2000) ticks.push(h);
+      byId('timeline').innerHTML = `<div class="timeline"><div class="bar"><div class="bar-fill" style="width:${pos}%"></div>
+        ${ticks.map(h => `<div class="mark ${timelineHitoClass(h, hs)}" title="${h} h" style="left:${(h/max)*100}%"><div class="mark-dot"></div><small>${h} h</small></div>`).join('')}
+        <div class="current-mark" title="Actual ${fmt(n.current,1)} h" style="left:${pos}%"><div class="current-dot"></div></div>
+        </div><div class="timeline-legend">
+          ${hs.map(h => `<span class="legend-item"><span class="legend-dot ${timelineLegendDotClass(h)}"></span>${h} H</span>`).join('')}
+        </div></div>`;
+    }
+
+    function renderHistorial(){
+      const filter = byId('hist-filter').value;
+      const admin = currentUser?.Rol === 'ADMIN';
+      byId('hist-note').textContent = admin ? 'Modo administrador: puede editar todo' : 'Modo tecnico: solo ultimo por maquina';
+      const latestIds = new Set(activeEquipos().map(e => latest(e.EquipoID)?.LecturaID).filter(Boolean));
+      byId('hist-head-row').innerHTML = `<th>Fecha y hora</th><th>Usuario</th><th>Equipo</th><th>Accion</th><th>Descripcion</th><th>Horometro</th>${filter ? '<th>Horas</th>' : ''}<th>Observacion</th><th>Estado</th>`;
+      const filtered = db.lecturas.filter(l => !filter || l.EquipoID === filter);
+      const horasById = new Map();
+      if(filter){
+        filtered.slice().sort((a,b) => lecturaTime(a) - lecturaTime(b)).forEach((l, index, arr) => {
+          if(index === 0) return;
+          const prev = arr[index - 1];
+          const currentValue = Number(l.HorometroAjustado || l.HorometroActual || 0);
+          const prevValue = Number(prev.HorometroAjustado || prev.HorometroActual || 0);
+          const diff = currentValue - prevValue;
+          if(Number.isFinite(diff)) horasById.set(l.LecturaID, Math.max(0, diff));
+        });
+      }
+      const rows = filtered.slice().sort((a,b) => lecturaTime(b) - lecturaTime(a));
+      byId('hist-body').innerHTML = rows.map(l => {
+        const canEdit = admin || latestIds.has(l.LecturaID);
+        const state = latestIds.has(l.LecturaID) ? '<span class="badge info">Ultimo</span>' : '<span class="badge locked">Bloqueado</span>';
+        const fechaHora = dateTimeInputValue(l.FechaHora || (l.Fecha ? l.Fecha + 'T00:00' : ''));
+        const fechaCell = admin
+          ? `<input class="hist-fecha" type="datetime-local" value="${fechaHora}">`
+          : (l.FechaHora || l.Fecha || '');
+        const actions = canEdit
+          ? `<button class="btn icon" onclick="saveHistRow(this)" title="Guardar"><i class="ti ti-device-floppy"></i></button>${admin ? `<button class="btn icon danger" onclick="deleteHistRow('${l.LecturaID}')" title="Eliminar"><i class="ti ti-trash"></i></button>` : ''}`
+          : '<i class="ti ti-lock"></i>';
+        const horasCell = filter ? `<td>${horasById.has(l.LecturaID) ? fmt(horasById.get(l.LecturaID),1) : ''}</td>` : '';
+        return `<tr class="${canEdit ? '' : 'locked'}" data-id="${l.LecturaID}">
+          <td>${fechaCell}</td><td>${l.UsuarioNombre}</td><td>${l.EquipoID}</td><td><div class="row">${actions}</div></td><td>${l.DescripcionEquipo}</td>
+          <td><input class="hist-horometro" type="number" step="0.1" value="${l.HorometroActual}" ${canEdit ? '' : 'readonly'}></td>
+          ${horasCell}
+          <td><textarea class="hist-observacion" ${canEdit ? '' : 'readonly'}>${l.Observacion || ''}</textarea></td>
+          <td>${state}</td></tr>`;
+      }).join('');
+    }
+    async function saveHistRow(btn){
+      const tr = btn.closest('tr'), id = tr.dataset.id, row = db.lecturas.find(l => l.LecturaID === id);
+      if(!row) return;
+      const eq = equipo(row.EquipoID);
+      const admin = currentUser?.Rol === 'ADMIN';
+      const fechaInput = tr.querySelector('.hist-fecha');
+      if(admin && fechaInput){
+        if(!fechaInput.value) return alert('Completa fecha y hora del registro.');
+        row.FechaHora = fechaInput.value;
+        row.Fecha = fechaInput.value.slice(0,10);
+      }
+      row.HorometroActual = Number(tr.querySelector('.hist-horometro').value);
+      row.HorometroAjustado = row.HorometroActual + Number(eq?.FactorCompensacion || 0);
+      row.Observacion = tr.querySelector('.hist-observacion').value;
+      row.EditadoPor = currentUser.Nombre;
+      row.EditadoEn = nowISO();
+      const related = db.lecturas
+        .filter(l => l.EquipoID === row.EquipoID)
+        .map(l => l.LecturaID === row.LecturaID ? row : l)
+        .sort((a,b) => lecturaTime(a) - lecturaTime(b));
+      const latestId = related[related.length - 1]?.LecturaID;
+      const rowsToSave = related
+        .filter(l => l.LecturaID === row.LecturaID || isTrueLike(l.EsUltimo) !== (l.LecturaID === latestId))
+        .map(l => ({...l, EsUltimo:l.LecturaID === latestId}));
+      try{
+        await apiCall({action:'upsert', table:'LecturasHorometro', rows:rowsToSave});
+        mergeRows('lecturas', 'LecturaID', rowsToSave);
+        setDbStatus('Supabase', 'ok');
+        renderAll();
+      }catch(err){
+        rowsToSave.forEach(item => queueOperation({action:'upsert', table:'LecturasHorometro', rows:[item]}, `Edicion ${item.EquipoID}`));
+        mergeRows('lecturas', 'LecturaID', rowsToSave);
+        renderAll(); alert('Sin conexion. Cambio guardado localmente y pendiente de sincronizar.');
+      }
+    }
+    async function deleteHistRow(id){
+      if(currentUser?.Rol !== 'ADMIN') return;
+      const row = db.lecturas.find(l => l.LecturaID === id);
+      if(!row) return;
+      if(!confirm(`Eliminar registro ${row.EquipoID} ${row.FechaHora || row.Fecha}?`)) return;
+      const remaining = db.lecturas.filter(l => l.LecturaID !== id);
+      const related = remaining
+        .filter(l => l.EquipoID === row.EquipoID)
+        .sort((a,b) => lecturaTime(a) - lecturaTime(b));
+      const latestId = related[related.length - 1]?.LecturaID;
+      const updates = related
+        .filter(l => isTrueLike(l.EsUltimo) !== (l.LecturaID === latestId))
+        .map(l => ({...l, EsUltimo:l.LecturaID === latestId}));
+      try{
+        await apiCall({action:'delete', table:'LecturasHorometro', rows:[{LecturaID:id}]});
+        if(updates.length) await apiCall({action:'upsert', table:'LecturasHorometro', rows:updates});
+        db.lecturas = remaining;
+        if(updates.length) mergeRows('lecturas', 'LecturaID', updates);
+        else persist();
+        renderAll();
+        alert('Registro eliminado.');
+      }catch(err){
+        if(isNetworkError(err)){
+          queueOperation({action:'delete', table:'LecturasHorometro', rows:[{LecturaID:id}]}, `Eliminar ${row.EquipoID}`);
+          updates.forEach(item => queueOperation({action:'upsert', table:'LecturasHorometro', rows:[item]}, `Ultimo ${item.EquipoID}`));
+          db.lecturas = remaining;
+          if(updates.length) mergeRows('lecturas', 'LecturaID', updates);
+          else persist();
+          renderAll();
+          alert('Sin conexion real. Eliminacion guardada localmente y pendiente de sincronizar.');
+          return;
+        }
+        alert('No se pudo eliminar en Supabase: ' + err.message);
+      }
+    }
+
+    function renderAlertas(){
+      const states = activeEquipos().map(e => ({e, ...alertState(e)}));
+      updateNavAlertState(states);
+      const cfg = alertConfig();
+      const alerta = states.filter(x => x.state === 'ALERTA').length;
+      const peligro = states.filter(x => x.state === 'PELIGRO').length;
+      byId('alert-metrics').innerHTML = `<div class="metric"><div class="v">${alerta}</div><div class="k">Alerta ${cfg.alerta} dias</div></div>
+        <div class="metric"><div class="v">${peligro}</div><div class="k">Peligro ${cfg.peligro} dias</div></div>
+        <div class="metric"><div class="v">${db.contactos.filter(c=>c.Activo).length}</div><div class="k">Contactos WhatsApp</div></div>
+        <div class="metric"><div class="v">${cfg.alerta} / ${cfg.peligro} / ${cfg.critico}</div><div class="k">Dias de envio</div></div>
+        <div class="metric"><div class="v">${db.notificaciones.length}</div><div class="k">Mensajes registrados</div></div>`;
+      const active = states.filter(x => ['ALERTA','PELIGRO'].includes(x.state));
+      byId('alert-list').innerHTML = active.length ? active.map(x => {
+        const days = x.days <= cfg.critico ? cfg.critico : x.days <= cfg.peligro ? cfg.peligro : cfg.alerta;
+        const msg = `Falta ${days} dias aproximadamente para el mantenimiento de ${x.n.nextLocal} de ${x.e.EquipoID} ${x.e.DescripcionEquipo}`;
+        return `<div class="card alert-card ${x.state === 'PELIGRO' ? 'danger' : ''}">
+          <h3>${x.state}: ${x.e.EquipoID} ${x.e.DescripcionEquipo}</h3>
+          <p>${msg}</p>
+          <p class="hint">Pronostico: ${fmtDate(x.n.date)}. Faltan ${x.days} dias y ${fmt(x.n.hoursLeft,0)} h.</p>
+          <button class="btn primary" onclick="queueWhats('${x.e.EquipoID}',${x.n.nextLocal},${days},'${x.state}')"><i class="ti ti-brand-whatsapp"></i> Registrar envio WhatsApp</button>
+        </div>`;
+      }).join('') : '<div class="card"><h3>Sin alertas activas</h3><p class="hint">No hay equipos dentro de 30 dias del proximo mantenimiento.</p></div>';
+    }
+    function queueWhats(eqId,hito,dias,estado){
+      const e = equipo(eqId);
+      const msg = `Falta ${dias} dias aproximadamente para el mantenimiento de ${hito} de ${e.EquipoID} ${e.DescripcionEquipo}`;
+      db.notificaciones.push({NotificacionID:uid('N'),FechaHora:nowISO(),EquipoID:eqId,HitoHoras:hito,DiasAntes:dias,Estado:estado,Mensaje:msg,Contactos:db.contactos.filter(c=>c.Activo).map(c=>c.NumeroWhatsApp).join(','),Enviado:false});
+      persist(); renderAlertas(); alert('Notificacion registrada. El envio real requiere un proveedor de WhatsApp.');
+    }
+    function updateNavAlertState(states){
+      const side = byId('side');
+      if(!side) return;
+      const hasPeligro = states.some(x => x.state === 'PELIGRO');
+      const hasAlerta = states.some(x => x.state === 'ALERTA');
+      side.classList.toggle('peligro', hasPeligro);
+      side.classList.toggle('alerta', !hasPeligro && hasAlerta);
+    }
+
+    function renderAdmin(){
+      const cfg = alertConfig();
+      byId('adm-alert-days').value = cfg.alerta;
+      byId('adm-danger-days').value = cfg.peligro;
+      byId('adm-critical-days').value = cfg.critico;
+      byId('equipos-body').innerHTML = db.equipos.map(e => `<tr><td>${e.EquipoID}</td><td>${e.DescripcionEquipo}</td><td>${formatHitos(hitos(e))}</td><td>${fmt(e.FactorCompensacion || 0,1)}</td><td>${fmt(e.CicloBaseHorometro || 0,1)}</td><td>${fmt(horometroActual(e),1)}</td><td><button class="btn icon" onclick="loadEquipo('${e.EquipoID}')"><i class="ti ti-edit"></i></button></td></tr>`).join('');
+      byId('usuarios-body').innerHTML = db.usuarios.map(u => `<tr><td>${u.Codigo}</td><td>${u.Nombre}</td><td><span class="badge info">${u.Rol}</span></td><td>${u.Numero || ''}</td><td><button class="btn icon danger" onclick="toggleUsuario('${u.Codigo}')"><i class="ti ti-user-off"></i></button></td></tr>`).join('');
+      byId('whats-body').innerHTML = db.contactos.map(c => `<tr><td>${c.Nombre}</td><td>${c.NumeroWhatsApp}</td><td><button class="btn icon danger" onclick="deleteWhats('${c.ContactoID}')"><i class="ti ti-trash"></i></button></td></tr>`).join('');
+    }
+    function loadEquipo(id){
+      const e = equipo(id); if(!e) return;
+      byId('adm-eq-id').value = e.EquipoID; byId('adm-eq-desc').value = e.DescripcionEquipo;
+      byId('adm-eq-hitos').value = formatHitos(hitos(e)); byId('adm-eq-base').value = e.HorometroBase || 0;
+      byId('adm-eq-ciclo').value = e.CicloBaseHorometro || 0;
+      byId('adm-eq-prom').value = e.PromedioDiarioManual || '';
+      byId('adm-eq-comp').value = e.FactorCompensacion || 0;
+    }
+    function buildHitosEquipoRows(equipoId, values){
+      const existing = new Map(hitoRowsEquipo(equipoId).map(h => [Number(h.Horas), h]));
+      const activeRows = values.map((horas, index) => ({
+        ...(existing.get(Number(horas)) || {}),
+        HitoEquipoID:(existing.get(Number(horas))?.HitoEquipoID) || `H-${equipoId}-${horas}`,
+        EquipoID:equipoId,
+        Horas:Number(horas),
+        Nombre:(existing.get(Number(horas))?.Nombre) || `Mantenimiento ${horas} horas`,
+        Orden:index + 1,
+        Activo:true
+      }));
+      const activeSet = new Set(values.map(Number));
+      const inactiveRows = hitoRowsEquipo(equipoId)
+        .filter(h => !activeSet.has(Number(h.Horas)) && h.Activo !== false && String(h.Activo).toLowerCase() !== 'false')
+        .map(h => ({...h, Activo:false}));
+      return [...activeRows, ...inactiveRows];
+    }
+    async function saveEquipo(){
+      const id = byId('adm-eq-id').value.trim().toUpperCase(), desc = byId('adm-eq-desc').value.trim();
+      if(!id || !desc){ alert('Equipo y descripcion son obligatorios.'); return; }
+      let e = equipo(id);
+      const isNew = !e;
+      if(!e){ e = {EquipoID:id,FactorCompensacion:0,CicloBaseHorometro:0,Activo:true}; db.equipos.push(e); }
+      const hitosNormalizados = formatHitos(byId('adm-eq-hitos').value);
+      byId('adm-eq-hitos').value = hitosNormalizados;
+      const hitoValues = parseHitosText(hitosNormalizados);
+      const hitoRows = buildHitosEquipoRows(id, hitoValues);
+      Object.assign(e,{DescripcionEquipo:desc,HitosHoras:hitosNormalizados,HorometroBase:Number(byId('adm-eq-base').value || 0),FactorCompensacion:Number(byId('adm-eq-comp').value || 0),CicloBaseHorometro:Number(byId('adm-eq-ciclo').value || 0),PromedioDiarioManual:byId('adm-eq-prom').value,UsarPromedioManual:!!byId('adm-eq-prom').value});
+      try{
+        await apiCall({action:'upsert', table:'Equipos', rows:[e]});
+        if(hitoRows.length) await apiCall({action:'upsert', table:'HitosEquipo', rows:hitoRows});
+        mergeRows('hitos', 'HitoEquipoID', hitoRows);
+        refreshSelects(); renderAll();
+      }catch(err){
+        queueOperation({action:'upsert', table:'Equipos', rows:[e]}, `Equipo ${e.EquipoID}`);
+        if(hitoRows.length) queueOperation({action:'upsert', table:'HitosEquipo', rows:hitoRows}, `Hitos ${e.EquipoID}`);
+        mergeRows('hitos', 'HitoEquipoID', hitoRows);
+        persist(); refreshSelects(); renderAll();
+        alert('Sin conexion. Equipo guardado localmente y pendiente de sincronizar.');
+      }
+    }
+    async function reiniciarCicloEquipo(){
+      const id = byId('adm-eq-id').value.trim().toUpperCase();
+      const e = equipo(id);
+      if(!e) return alert('Carga o guarda primero el equipo.');
+      const current = horometroActual(e);
+      e.CicloBaseHorometro = current;
+      byId('adm-eq-ciclo').value = current;
+      try{
+        await apiCall({action:'upsert', table:'Equipos', rows:[e]});
+        renderAll(); alert('Ciclo de hitos reiniciado desde ' + fmt(current,1) + ' h.');
+      }catch(err){
+        queueOperation({action:'upsert', table:'Equipos', rows:[e]}, `Ciclo ${e.EquipoID}`);
+        persist(); renderAll();
+        alert('Sin conexion. Reinicio guardado localmente y pendiente de sincronizar.');
+      }
+    }
+    async function saveUsuario(){
+      const codigo = byId('adm-u-codigo').value.trim(), name = byId('adm-u-name').value.trim();
+      if(!/^\d{8}$/.test(codigo)) return alert('El codigo debe tener 8 digitos.');
+      if(!name) return alert('Completa el nombre.');
+      if(db.usuarios.some(u => u.Codigo === codigo)) return alert('Ese codigo ya existe.');
+      const row = {Codigo:codigo,Nombre:name,Rol:byId('adm-u-role').value,Contrasena:codigo,Numero:byId('adm-u-numero').value.trim(),Activo:true};
+      try{
+        await apiCall({action:'upsert', table:'Usuarios', rows:[row]});
+      }catch(err){
+        queueOperation({action:'upsert', table:'Usuarios', rows:[row]}, `Usuario ${codigo}`);
+      }
+      db.usuarios.push(row);
+      byId('adm-u-codigo').value = '';
+      byId('adm-u-name').value = '';
+      byId('adm-u-numero').value = '';
+      persist(); renderAdmin();
+    }
+    async function toggleUsuario(id){
+      const u = db.usuarios.find(x=>x.Codigo===id);
+      if(!u) return;
+      u.Activo = !u.Activo;
+      try{
+        await apiCall({action:'upsert', table:'Usuarios', rows:[u]});
+        renderAdmin();
+      }catch(err){
+        queueOperation({action:'upsert', table:'Usuarios', rows:[u]}, `Usuario ${u.Codigo}`);
+        persist(); renderAdmin();
+        alert('Sin conexion. Cambio guardado localmente y pendiente de sincronizar.');
+      }
+    }
+    async function saveWhats(){
+      const name = byId('adm-w-name').value.trim(), num = byId('adm-w-num').value.trim();
+      if(!name || !num) return alert('Completa nombre y numero.');
+      const row = {ContactoID:uid('W'),Nombre:name,NumeroWhatsApp:num,RecibeAlerta30:true,RecibePeligro10:true,RecibePeligro7:true,Activo:true};
+      try{
+        await apiCall({action:'upsert', table:'ContactosWhatsApp', rows:[row]});
+        db.contactos.push(row);
+        persist(); renderAdmin();
+      }catch(err){
+        queueOperation({action:'upsert', table:'ContactosWhatsApp', rows:[row]}, `Contacto ${name}`);
+        db.contactos.push(row); persist(); renderAdmin();
+        alert('Sin conexion. Contacto guardado localmente y pendiente de sincronizar.');
+      }
+    }
+    async function deleteWhats(id){
+      const row = db.contactos.find(c => c.ContactoID === id);
+      if(!row) return;
+      try{
+        await apiCall({action:'delete', table:'ContactosWhatsApp', rows:[{ContactoID:id}]});
+        db.contactos = db.contactos.filter(c => c.ContactoID !== id);
+        renderAdmin();
+      }catch(err){
+        alert('No se pudo eliminar contacto en Supabase: ' + err.message);
+      }
+    }
+    async function saveAlertConfig(){
+      const alerta = Number(byId('adm-alert-days').value);
+      const peligro = Number(byId('adm-danger-days').value);
+      const critico = Number(byId('adm-critical-days').value);
+      if(!Number.isFinite(alerta) || !Number.isFinite(peligro) || !Number.isFinite(critico) || alerta < 1 || peligro < 1 || critico < 1){
+        return alert('Completa dias de alerta validos.');
+      }
+      if(!(alerta >= peligro && peligro >= critico)){
+        return alert('Usa una jerarquia valida: alerta mayor o igual a peligro, y peligro mayor o igual a critico.');
+      }
+      const rows = [
+        upsertConfigLocal('DiasAlerta', Math.round(alerta), 'Dias para alerta preventiva'),
+        upsertConfigLocal('DiasPeligro1', Math.round(peligro), 'Dias para peligro'),
+        upsertConfigLocal('DiasPeligro2', Math.round(critico), 'Dias para peligro final')
+      ];
+      try{
+        await apiCall({action:'upsert', table:'Configuracion', rows});
+        persist(); renderAll();
+      }catch(err){
+        queueOperation({action:'upsert', table:'Configuracion', rows}, 'Reglas de alerta');
+        persist(); renderAll();
+        alert('Sin conexion. Reglas guardadas localmente y pendientes de sincronizar.');
+      }
+    }
+    async function syncSupabase(){
+      try{
+        const payloads = [
+          ['Equipos', db.equipos], ['LecturasHorometro', db.lecturas], ['Usuarios', db.usuarios],
+          ['ContactosWhatsApp', db.contactos], ['NotificacionesWhatsApp', db.notificaciones], ['Configuracion', db.configuracion]
+        ];
+        for(const [table, rows] of payloads){
+          if(rows.length) await fetch(API,{method:'POST',headers:{'Content-Type':'application/json','Authorization':`Bearer ${currentUser?.Token || ''}`},body:JSON.stringify({action:'edit',table,rows})});
+        }
+        alert('Sincronizacion enviada a Supabase.');
+      }catch(err){ alert('No se pudo sincronizar: ' + err.message); }
+    }
+    function renderAll(){ refreshSelects(); renderDashboard(); renderHistorial(); renderAlertas(); renderAdmin(); }
+    function silentRefresh(){
+      if(!currentUser) return;
+      flushPending().then(()=>setDbStatus('Supabase','ok')).catch(()=>{});
+    }
+    window.addEventListener('online', () => silentRefresh());
+    window.addEventListener('focus', () => silentRefresh());
+    document.addEventListener('click', closeSideFromOutside);
+    document.addEventListener('touchstart', closeSideFromOutside, {passive:true});
+    window.addEventListener('load', () => {
+      const cachedUser = readStorage(STORAGE_SESSION, null);
+      const cachedDb = readStorage(STORAGE_DB, null);
+      if(cachedUser?.Codigo && cachedDb){
+        currentUser = cachedUser;
+        db = cachedDb;
+        normalizeDb();
+        if(cachedUser.Codigo === TEST_ADMIN.Codigo) seedTestData();
+        enterApp(cachedUser);
+        loadRemoteData({optional:true}).then(()=>{
+          renderAll();
+        }).catch(()=>{});
+      }
+    });
+  </script>
+</body>
+</html>
